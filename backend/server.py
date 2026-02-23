@@ -498,14 +498,45 @@ async def list_dm_conversations(current_user: dict = Depends(get_current_user)):
         last_msg = await db.dm_messages.find_one(
             {"dmId": dm["id"]}, sort=[("timestamp", -1)]
         )
+        
+        # Compute unread count
+        read_doc = await db.read_status.find_one({
+            "userId": current_user["id"],
+            "targetId": dm["id"],
+            "targetType": "dm"
+        })
+        last_read = read_doc["lastReadAt"] if read_doc else None
+        if last_read:
+            unread_count = await db.dm_messages.count_documents({
+                "dmId": dm["id"],
+                "createdAt": {"$gt": last_read},
+                "userId": {"$ne": current_user["id"]}
+            })
+        else:
+            unread_count = await db.dm_messages.count_documents({
+                "dmId": dm["id"],
+                "userId": {"$ne": current_user["id"]}
+            })
+        
         result.append({
             **dm,
             "userId": other_user_id,
             "user": other_user,
             "lastMessage": last_msg.get("text", "") if last_msg else "",
-            "unread": 0,
+            "unread": unread_count,
         })
     return result
+
+@api_router.post("/dm/{dm_id}/read")
+async def mark_dm_read(dm_id: str, current_user: dict = Depends(get_current_user)):
+    """Mark all messages in a DM as read for current user"""
+    now = datetime.now(timezone.utc)
+    await db.read_status.update_one(
+        {"userId": current_user["id"], "targetId": dm_id, "targetType": "dm"},
+        {"$set": {"lastReadAt": now}},
+        upsert=True,
+    )
+    return {"ok": True}
 
 @api_router.get("/dm/{dm_id}/messages")
 async def get_dm_messages(dm_id: str, current_user: dict = Depends(get_current_user)):
