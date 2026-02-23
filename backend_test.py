@@ -24,6 +24,9 @@ class SlackCloneAPITester:
         self.channel_id = None
         self.message_id = None
         self.dm_id = None
+        self.retention_channel_id = None
+        self.retention_message_id = None
+        self.observer_token = None
         self.test_results = []
         
     def log_result(self, test_name: str, success: bool, details: str = ""):
