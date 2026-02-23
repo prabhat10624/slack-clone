@@ -655,6 +655,7 @@ async def create_indexes():
     await db.thread_messages.create_index("parentMessageId")
     await db.dm_conversations.create_index("id", unique=True)
     await db.dm_messages.create_index("dmId")
+    await db.read_status.create_index([("userId", 1), ("targetId", 1), ("targetType", 1)], unique=True)
     
     # TTL indexes for 7-day retention
     # Messages auto-delete after 7 days
