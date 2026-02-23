@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { Hash, Eye, EyeOff, Loader2 } from 'lucide-react';
 
-const AuthPage = () => {
+const AuthPage = ({ workspaceName = 'lead-chatapp' }) => {
   const { login, register } = useAuth();
   const [isLogin, setIsLogin] = useState(true);
   const [name, setName] = useState('');
