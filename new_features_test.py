@@ -214,7 +214,7 @@ class NewFeaturesAPITester:
                 else:
                     self.log_result("Send Retention Message", False, "Failed to send message")
             else:
-                self.log_result("Create Retention Channel", False, "Failed to create channel")
+                self.log_result("Create Retention Channel", False, f"Failed to create channel: Status {result['status_code']}, {result['data']}")
         
         # Summary
         self.print_summary()
