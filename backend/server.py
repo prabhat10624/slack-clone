@@ -265,7 +265,7 @@ async def create_channel(data: ChannelCreate, current_user: dict = Depends(get_c
         raise HTTPException(status_code=400, detail="Channel name already exists")
     
     channel_id = str(uuid.uuid4())
-    now = datetime.now(timezone.utc).isoformat()
+    now = datetime.now(timezone.utc)
     channel_doc = {
         "id": channel_id,
         "name": data.name.lower().replace(" ", "-"),
@@ -275,10 +275,17 @@ async def create_channel(data: ChannelCreate, current_user: dict = Depends(get_c
         "memberCount": 1,
         "topic": data.description,
         "createdBy": current_user["id"],
-        "createdAt": now,
+        "createdAt": now.isoformat(),
     }
     await db.channels.insert_one(channel_doc)
+    # Mark as read for the creator
+    await db.read_status.update_one(
+        {"userId": current_user["id"], "targetId": channel_id, "targetType": "channel"},
+        {"$set": {"lastReadAt": now}},
+        upsert=True,
+    )
     channel_doc.pop("_id", None)
+    channel_doc["unread"] = 0
     return channel_doc
 
 @api_router.get("/channels")
@@ -290,7 +297,41 @@ async def list_channels(current_user: dict = Depends(get_current_user)):
         ]},
         {"_id": 0}
     ).to_list(1000)
+    
+    # Compute unread counts per channel
+    for ch in channels_list:
+        read_doc = await db.read_status.find_one({
+            "userId": current_user["id"],
+            "targetId": ch["id"],
+            "targetType": "channel"
+        })
+        last_read = read_doc["lastReadAt"] if read_doc else None
+        if last_read:
+            unread_count = await db.messages.count_documents({
+                "channelId": ch["id"],
+                "createdAt": {"$gt": last_read},
+                "userId": {"$ne": current_user["id"]}
+            })
+        else:
+            # Never read → count all messages from others
+            unread_count = await db.messages.count_documents({
+                "channelId": ch["id"],
+                "userId": {"$ne": current_user["id"]}
+            })
+        ch["unread"] = unread_count
+    
     return channels_list
+
+@api_router.post("/channels/{channel_id}/read")
+async def mark_channel_read(channel_id: str, current_user: dict = Depends(get_current_user)):
+    """Mark all messages in a channel as read for current user"""
+    now = datetime.now(timezone.utc)
+    await db.read_status.update_one(
+        {"userId": current_user["id"], "targetId": channel_id, "targetType": "channel"},
+        {"$set": {"lastReadAt": now}},
+        upsert=True,
+    )
+    return {"ok": True}
 
 @api_router.post("/channels/{channel_id}/join")
 async def join_channel(channel_id: str, current_user: dict = Depends(get_current_user)):
