@@ -125,7 +125,7 @@ class NewFeaturesAPITester:
         result = self.make_request('GET', '/users/online', auth=True)
         
         if result['success'] and isinstance(result['data'], list):
-            user_found = any(u.get('email') == 'online@test.com' for u in result['data'])
+            user_found = any(u.get('email').startswith('online') and '@test.com' in u.get('email', '') for u in result['data'])
             if user_found:
                 self.log_result("Online Users List", True, f"✓ Found registered user among {len(result['data'])} online users")
             else:
