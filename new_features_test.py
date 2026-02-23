@@ -184,8 +184,9 @@ class NewFeaturesAPITester:
         
         if self.observer_token:
             # Create retention test channel
+            import time
             data = {
-                "name": "test-retention",
+                "name": f"test-retention-{int(time.time())}",
                 "description": "Testing 7-day retention"
             }
             result = self.make_request('POST', '/channels', data, auth=True, token=self.observer_token)
