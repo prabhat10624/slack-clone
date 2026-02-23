@@ -431,6 +431,10 @@ const renderMessageText = (text) => {
   return formatInlineText(text);
 };
 
+const isImageUrl = (url) => {
+  return /\.(jpg|jpeg|png|gif|webp)(\?.*)?$/i.test(url) || url.includes('/api/uploads/');
+};
+
 const formatInlineText = (text) => {
   if (!text) return null;
   const parts = text.split(/(\*[^*]+\*|https?:\/\/[^\s]+|@\w+)/g);
@@ -439,6 +443,18 @@ const formatInlineText = (text) => {
       return <strong key={i}>{part.slice(1, -1)}</strong>;
     }
     if (part.match(/^https?:\/\//)) {
+      if (isImageUrl(part)) {
+        return (
+          <a key={i} href={part} target="_blank" rel="noopener noreferrer" className="block my-1">
+            <img
+              src={part}
+              alt="Shared image"
+              className="max-w-[360px] max-h-[300px] rounded-lg border border-gray-200 object-contain cursor-pointer hover:shadow-md transition-shadow"
+              onError={(e) => { e.target.style.display = 'none'; }}
+            />
+          </a>
+        );
+      }
       return (
         <a key={i} href={part} target="_blank" rel="noopener noreferrer" className="text-[#1264A3] hover:underline">
           {part}
