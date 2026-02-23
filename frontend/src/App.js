@@ -1,52 +1,64 @@
-import { useEffect } from "react";
+import React, { useState, useCallback } from "react";
 import "@/App.css";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
-import axios from "axios";
+import Sidebar from "./components/Sidebar";
+import ChatArea from "./components/ChatArea";
 
-const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
-const API = `${BACKEND_URL}/api`;
-
-const Home = () => {
-  const helloWorldApi = async () => {
-    try {
-      const response = await axios.get(`${API}/`);
-      console.log(response.data.message);
-    } catch (e) {
-      console.error(e, `errored out requesting / api`);
-    }
-  };
-
-  useEffect(() => {
-    helloWorldApi();
-  }, []);
+const WorkspaceRail = () => {
+  const workspaces = [
+    { id: 'w1', name: 'Acme Corp', icon: 'A', color: '#611f69' },
+    { id: 'w2', name: 'Side Project', icon: 'S', color: '#1264A3' },
+  ];
 
   return (
-    <div>
-      <header className="App-header">
-        <a
-          className="App-link"
-          href="https://emergent.sh"
-          target="_blank"
-          rel="noopener noreferrer"
+    <div className="workspace-rail">
+      {workspaces.map((ws, i) => (
+        <div
+          key={ws.id}
+          className={`workspace-icon ${i === 0 ? 'active' : ''}`}
+          style={{ backgroundColor: ws.color }}
+          title={ws.name}
         >
-          <img src="https://avatars.githubusercontent.com/in/1201222?s=120&u=2686cf91179bbafbc7a71bfbc43004cf9ae1acea&v=4" />
-        </a>
-        <p className="mt-5">Building something incredible ~!</p>
-      </header>
+          {ws.icon}
+        </div>
+      ))}
+      <button
+        className="w-9 h-9 rounded-lg border-2 border-dashed border-white/30 flex items-center justify-center text-white/50 hover:border-white/50 hover:text-white/70 transition-colors mt-2"
+        title="Add a workspace"
+      >
+        <span className="text-xl leading-none">+</span>
+      </button>
     </div>
   );
 };
 
 function App() {
+  const [activeChannel, setActiveChannel] = useState('c1');
+  const [activeDM, setActiveDM] = useState(null);
+
+  const handleSelectChannel = useCallback((channelId) => {
+    setActiveChannel(channelId);
+    setActiveDM(null);
+  }, []);
+
+  const handleSelectDM = useCallback((dmId) => {
+    setActiveDM(dmId);
+    setActiveChannel(null);
+  }, []);
+
   return (
-    <div className="App">
-      <BrowserRouter>
-        <Routes>
-          <Route path="/" element={<Home />}>
-            <Route index element={<Home />} />
-          </Route>
-        </Routes>
-      </BrowserRouter>
+    <div className="slack-app">
+      <WorkspaceRail />
+      <Sidebar
+        activeChannel={activeChannel}
+        activeDM={activeDM}
+        onSelectChannel={handleSelectChannel}
+        onSelectDM={handleSelectDM}
+      />
+      <ChatArea
+        activeChannel={activeChannel}
+        activeDM={activeDM}
+        onSelectChannel={handleSelectChannel}
+      />
     </div>
   );
 }
