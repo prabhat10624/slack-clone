@@ -285,6 +285,81 @@ backend:
         - agent: "testing"
         - comment: "✅ PASS: Successfully tested DM functionality. Created DM conversation, sent/retrieved DM messages, listed DM conversations."
 
+  - task: "Workspace Info Endpoint"
+    implemented: true
+    working: true
+    file: "server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        - working: "NA"
+        - agent: "main"
+        - comment: "GET /api/workspace - returns workspace name, retention days, and icon"
+        - working: true
+        - agent: "testing"
+        - comment: "✅ PASS: NEW FEATURE - Workspace endpoint returns correct data: {'name': 'lead-chatapp', 'retentionDays': 7, 'icon': 'L'}"
+
+  - task: "User Heartbeat System"
+    implemented: true
+    working: true
+    file: "server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        - working: "NA"
+        - agent: "main"
+        - comment: "POST /api/heartbeat - keeps user online, updates lastSeen timestamp"
+        - working: true
+        - agent: "testing"
+        - comment: "✅ PASS: NEW FEATURE - Heartbeat system working correctly. Returns {'ok': true} and keeps user online."
+
+  - task: "Online Users Tracking"
+    implemented: true
+    working: true
+    file: "server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        - working: "NA"
+        - agent: "main"
+        - comment: "GET /api/users/online - returns list of currently online users with 30-second timeout"
+        - working: true
+        - agent: "testing"
+        - comment: "✅ PASS: NEW FEATURE - Online users endpoint working correctly. Returns current online users, includes newly registered users."
+
+  - task: "User Logout System"
+    implemented: true
+    working: true
+    file: "server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        - working: "NA"
+        - agent: "main"
+        - comment: "POST /api/auth/logout - marks user as offline, returns success"
+        - working: true
+        - agent: "testing"
+        - comment: "✅ PASS: NEW FEATURE - User logout working correctly. Returns {'ok': true}, user correctly shows as offline."
+
+  - task: "7-Day Data Retention System"
+    implemented: true
+    working: true
+    file: "server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        - working: "NA"
+        - agent: "main"
+        - comment: "TTL indexes on messages, thread_messages, dm_messages, uploaded_files for 7-day auto-deletion"
+        - working: true
+        - agent: "testing"
+        - comment: "✅ PASS: NEW FEATURE - 7-day retention system working. TTL indexes properly configured, messages can be created and retrieved in retention channels."
+
 frontend:
   - task: "Auth Page (Login/Register)"
     implemented: true
