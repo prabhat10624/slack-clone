@@ -94,9 +94,10 @@ class NewFeaturesAPITester:
 
         # 2. POST /api/auth/register
         print("\n2. POST /api/auth/register with specific test user")
+        import time
         data = {
             "name": "Online Test",
-            "email": "online@test.com",
+            "email": f"online{int(time.time())}@test.com",
             "password": "test123"
         }
         
