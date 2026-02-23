@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
 import {
   Hash, Lock, ChevronDown, ChevronRight, Plus, MessageSquare,
-  Search, Bell, MoreVertical, PenSquare, Bookmark,
-  MoreHorizontal, Headphones, X, Loader2, Users
+  Bell, PenSquare, Bookmark,
+  MoreHorizontal, Headphones, Loader2, Users, LogOut, Circle, Image
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { ScrollArea } from './ui/scroll-area';
@@ -15,10 +15,11 @@ import {
   DialogFooter,
 } from './ui/dialog';
 
-const Sidebar = ({ activeChannel, activeDM, onSelectChannel, onSelectDM, channels, dmConversations, users, workspaceName, onChannelCreated, onStartDM }) => {
-  const { user: currentUser, logout } = useAuth();
+const Sidebar = ({ activeChannel, activeDM, onSelectChannel, onSelectDM, channels, dmConversations, users, onlineUsers, workspaceName, onChannelCreated, onStartDM, onLogout }) => {
+  const { user: currentUser } = useAuth();
   const [channelsOpen, setChannelsOpen] = useState(true);
   const [dmsOpen, setDmsOpen] = useState(true);
+  const [onlineOpen, setOnlineOpen] = useState(true);
   const [showCreateChannel, setShowCreateChannel] = useState(false);
   const [showNewDM, setShowNewDM] = useState(false);
   const [newChannelName, setNewChannelName] = useState('');
@@ -51,7 +52,7 @@ const Sidebar = ({ activeChannel, activeDM, onSelectChannel, onSelectDM, channel
       {/* Workspace Header */}
       <div className="flex items-center justify-between px-4 h-[49px] border-b border-[#522653] shrink-0 hover:bg-[#350D36] cursor-pointer">
         <div className="flex items-center gap-2 min-w-0">
-          <span className="font-[900] text-[18px] text-white truncate">{workspaceName || 'Slack'}</span>
+          <span className="font-[900] text-[18px] text-white truncate">{workspaceName}</span>
           <ChevronDown size={16} className="text-white/70 shrink-0" />
         </div>
         <div className="flex items-center gap-1">
@@ -79,6 +80,23 @@ const Sidebar = ({ activeChannel, activeDM, onSelectChannel, onSelectDM, channel
           <NavItem icon={<Bookmark size={16} />} label="Saved items" />
           <NavItem icon={<Users size={16} />} label="People & user groups" />
           <NavItem icon={<MoreHorizontal size={16} />} label="More" />
+
+          {/* Online Users Section */}
+          <SectionHeader
+            label={`Online — ${onlineUsers?.length || 0}`}
+            isOpen={onlineOpen}
+            onToggle={() => setOnlineOpen(!onlineOpen)}
+          />
+          {onlineOpen && (onlineUsers || []).map(u => (
+            <OnlineUserItem
+              key={u.id}
+              user={u}
+              isSelf={u.id === currentUser?.id}
+              onClick={() => {
+                if (u.id !== currentUser?.id) onStartDM(u.id);
+              }}
+            />
+          ))}
 
           {/* Channels Section */}
           <SectionHeader
@@ -124,16 +142,21 @@ const Sidebar = ({ activeChannel, activeDM, onSelectChannel, onSelectDM, channel
               />
             );
           })}
+
+          {/* Retention Notice */}
+          <div className="px-4 py-3 mt-4">
+            <div className="flex items-center gap-2 text-white/40 text-[12px]">
+              <Image size={12} className="shrink-0" />
+              <span>Messages & images retained for 7 days</span>
+            </div>
+          </div>
         </div>
       </ScrollArea>
 
       {/* User Footer */}
       {currentUser && (
         <div className="shrink-0 border-t border-[#522653] px-3 py-2">
-          <div className="flex items-center gap-2 px-1 py-1.5 rounded hover:bg-[#350D36] cursor-pointer transition-colors group"
-            onClick={logout}
-            title="Click to sign out"
-          >
+          <div className="flex items-center gap-2 px-1 py-1.5 rounded hover:bg-[#350D36] cursor-pointer transition-colors">
             <div className="relative">
               <img
                 src={currentUser.avatar}
@@ -145,7 +168,19 @@ const Sidebar = ({ activeChannel, activeDM, onSelectChannel, onSelectDM, channel
             <div className="min-w-0 flex-1">
               <span className="text-[13px] font-bold text-white truncate block">{currentUser.name}</span>
             </div>
-            <Headphones size={16} className="text-white/60 shrink-0" />
+            <TooltipProvider>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <button
+                    onClick={onLogout}
+                    className="w-7 h-7 rounded flex items-center justify-center hover:bg-[#522653] transition-colors"
+                  >
+                    <LogOut size={14} className="text-white/60" />
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent side="top"><p>Sign out</p></TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
           </div>
         </div>
       )}
@@ -250,6 +285,9 @@ const Sidebar = ({ activeChannel, activeDM, onSelectChannel, onSelectDM, channel
                       <p className="font-bold text-[15px] text-gray-900">{u.name}</p>
                       {u.title && <p className="text-[13px] text-gray-500">{u.title}</p>}
                     </div>
+                    {u.online && (
+                      <span className="ml-auto text-[11px] text-[#2BAC76] font-bold bg-[#2BAC76]/10 px-2 py-0.5 rounded-full">Online</span>
+                    )}
                   </button>
                 ))}
               </div>
@@ -260,6 +298,25 @@ const Sidebar = ({ activeChannel, activeDM, onSelectChannel, onSelectDM, channel
     </div>
   );
 };
+
+const OnlineUserItem = ({ user, isSelf, onClick }) => (
+  <button
+    onClick={onClick}
+    className={`flex items-center gap-2 w-full px-4 py-[4px] text-[14px] text-white/80 hover:bg-[#350D36] transition-colors ${isSelf ? 'cursor-default' : 'cursor-pointer'}`}
+  >
+    <div className="relative shrink-0">
+      <img
+        src={user.avatar}
+        alt={user.name}
+        className="w-5 h-5 rounded-[4px] object-cover"
+      />
+      <div className="absolute -bottom-0.5 -right-0.5 w-[8px] h-[8px] bg-[#2BAC76] rounded-full border-[1.5px] border-[#3F0E40]" />
+    </div>
+    <span className="truncate flex-1 text-left">
+      {user.name}{isSelf ? ' (you)' : ''}
+    </span>
+  </button>
+);
 
 const NavItem = ({ icon, label, badge }) => (
   <button className="flex items-center gap-2 w-full px-4 py-[5px] text-[15px] text-white/70 hover:bg-[#350D36] transition-colors group">
