@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useEffect } from "react";
+import React, { useState, useCallback, useEffect, useRef } from "react";
 import "@/App.css";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import AuthPage from "./components/AuthPage";
@@ -7,14 +7,16 @@ import ChatArea from "./components/ChatArea";
 import api from "./services/api";
 import { Hash } from "lucide-react";
 
+const WORKSPACE_NAME = "lead-chatapp";
+
 const WorkspaceRail = () => (
   <div className="workspace-rail">
     <div
       className="workspace-icon active"
       style={{ backgroundColor: '#611f69' }}
-      title="Slack"
+      title={WORKSPACE_NAME}
     >
-      S
+      L
     </div>
     <button
       className="w-9 h-9 rounded-lg border-2 border-dashed border-white/30 flex items-center justify-center text-white/50 hover:border-white/50 hover:text-white/70 transition-colors mt-2"
@@ -26,26 +28,41 @@ const WorkspaceRail = () => (
 );
 
 const SlackApp = () => {
-  const { user } = useAuth();
+  const { user, logout } = useAuth();
   const [activeChannel, setActiveChannel] = useState(null);
   const [activeDM, setActiveDM] = useState(null);
   const [channels, setChannels] = useState([]);
   const [dmConversations, setDmConversations] = useState([]);
   const [allUsers, setAllUsers] = useState([]);
+  const [onlineUsers, setOnlineUsers] = useState([]);
+  const heartbeatRef = useRef(null);
 
-  // Fetch channels
+  // Heartbeat to keep user online
+  useEffect(() => {
+    if (user) {
+      const sendHeartbeat = () => api.post('/heartbeat').catch(() => {});
+      sendHeartbeat();
+      heartbeatRef.current = setInterval(sendHeartbeat, 15000);
+      return () => clearInterval(heartbeatRef.current);
+    }
+  }, [user]);
+
+  // Handle logout with API call
+  const handleLogout = useCallback(async () => {
+    try { await api.post('/auth/logout'); } catch {}
+    logout();
+  }, [logout]);
+
   const fetchChannels = useCallback(async () => {
     try {
       const res = await api.get('/channels');
       setChannels(res.data);
-      // Auto-select first channel if none selected
       if (!activeChannel && !activeDM && res.data.length > 0) {
         setActiveChannel(res.data[0].id);
       }
     } catch (err) { console.error('Failed to fetch channels', err); }
   }, [activeChannel, activeDM]);
 
-  // Fetch DMs
   const fetchDMs = useCallback(async () => {
     try {
       const res = await api.get('/dm');
@@ -53,11 +70,11 @@ const SlackApp = () => {
     } catch (err) { console.error('Failed to fetch DMs', err); }
   }, []);
 
-  // Fetch users
   const fetchUsers = useCallback(async () => {
     try {
       const res = await api.get('/users');
       setAllUsers(res.data);
+      setOnlineUsers(res.data.filter(u => u.online));
     } catch (err) { console.error('Failed to fetch users', err); }
   }, []);
 
@@ -66,7 +83,6 @@ const SlackApp = () => {
       fetchChannels();
       fetchDMs();
       fetchUsers();
-      // Poll for updates
       const interval = setInterval(() => {
         fetchChannels();
         fetchDMs();
@@ -79,7 +95,6 @@ const SlackApp = () => {
   const handleSelectChannel = useCallback((channelId) => {
     setActiveChannel(channelId);
     setActiveDM(null);
-    // Join channel if not a member
     api.post(`/channels/${channelId}/join`).catch(() => {});
   }, []);
 
@@ -115,9 +130,11 @@ const SlackApp = () => {
         channels={channels}
         dmConversations={dmConversations}
         users={allUsers}
-        workspaceName="Slack"
+        onlineUsers={onlineUsers}
+        workspaceName={WORKSPACE_NAME}
         onChannelCreated={handleChannelCreated}
         onStartDM={handleStartDM}
+        onLogout={handleLogout}
       />
       <ChatArea
         activeChannel={activeChannel}
@@ -155,7 +172,7 @@ const AppContent = () => {
     );
   }
 
-  if (!user) return <AuthPage />;
+  if (!user) return <AuthPage workspaceName={WORKSPACE_NAME} />;
   return <SlackApp />;
 };
 
