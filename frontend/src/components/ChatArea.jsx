@@ -36,11 +36,15 @@ const ChatArea = ({ activeChannel, activeDM, channels, dmConversations, users, o
       try {
         const res = await api.get(`/messages/${activeChannel}`);
         setChannelMessages(res.data);
+        // Mark as read while viewing
+        api.post(`/channels/${activeChannel}/read`).catch(() => {});
       } catch (err) { console.error(err); }
     } else if (activeDM) {
       try {
         const res = await api.get(`/dm/${activeDM}/messages`);
         setDmMsgs(res.data);
+        // Mark as read while viewing
+        api.post(`/dm/${activeDM}/read`).catch(() => {});
       } catch (err) { console.error(err); }
     }
   }, [activeChannel, activeDM]);
