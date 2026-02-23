@@ -217,7 +217,7 @@ class NewFeaturesAPITester:
                 self.log_result("Create Retention Channel", False, f"Failed to create channel: Status {result['status_code']}, {result['data']}")
         
         # Summary
-        self.print_summary()
+        return self.print_summary()
     
     def print_summary(self):
         """Print comprehensive test summary"""
