@@ -39,15 +39,15 @@ const AuthPage = ({ workspaceName = 'lead-chatapp' }) => {
             <div className="w-10 h-10 bg-[#611f69] rounded-lg flex items-center justify-center">
               <Hash size={22} className="text-white" strokeWidth={3} />
             </div>
-            <span className="text-[28px] font-[900] text-gray-900 tracking-tight">slack</span>
+            <span className="text-[28px] font-[900] text-gray-900 tracking-tight">{workspaceName}</span>
           </div>
         </div>
 
         <h1 className="text-[28px] font-bold text-center text-gray-900 mb-2">
-          {isLogin ? 'Sign in to your workspace' : 'Create your account'}
+          {isLogin ? `Sign in to ${workspaceName}` : `Join ${workspaceName}`}
         </h1>
         <p className="text-center text-gray-500 text-[15px] mb-8">
-          {isLogin ? 'Enter your credentials to continue' : 'Get started with Slack'}
+          {isLogin ? 'Enter your credentials to continue' : 'Create your account to get started'}
         </p>
 
         {error && (
