@@ -260,4 +260,5 @@ class NewFeaturesAPITester:
 if __name__ == "__main__":
     tester = NewFeaturesAPITester()
     success = tester.run_new_features_test()
+    print(f"\n🏁 TEST COMPLETE: {'SUCCESS' if success else 'FAILED'}")
     sys.exit(0 if success else 1)
