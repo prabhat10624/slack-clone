@@ -390,9 +390,14 @@ const DMItem = ({ dm, user, isActive, onClick }) => (
       } ${user.online ? 'bg-[#2BAC76]' : 'bg-transparent border-white/40'}`}
       />
     </div>
-    <span className="truncate flex-1 text-left">
+    <span className={`truncate flex-1 text-left ${dm.unread > 0 && !isActive ? 'font-bold text-white' : ''}`}>
       {user.name}
     </span>
+    {dm.unread > 0 && !isActive && (
+      <span className="bg-[#CD2553] text-white text-[12px] font-bold px-[6px] py-[1px] rounded-full min-w-[18px] text-center shrink-0">
+        {dm.unread}
+      </span>
+    )}
   </button>
 );
 
