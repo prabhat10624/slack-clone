@@ -359,9 +359,14 @@ const ChannelItem = ({ channel, isActive, onClick }) => (
     }`}
   >
     {channel.isPrivate ? <Lock size={14} className="shrink-0 opacity-70" /> : <Hash size={14} className="shrink-0 opacity-70" />}
-    <span className="truncate flex-1 text-left">
+    <span className={`truncate flex-1 text-left ${channel.unread > 0 && !isActive ? 'font-bold text-white' : ''}`}>
       {channel.name}
     </span>
+    {channel.unread > 0 && !isActive && (
+      <span className="bg-[#CD2553] text-white text-[12px] font-bold px-[6px] py-[1px] rounded-full min-w-[18px] text-center shrink-0">
+        {channel.unread}
+      </span>
+    )}
   </button>
 );
 
