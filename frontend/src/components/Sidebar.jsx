@@ -2,35 +2,66 @@ import React, { useState } from 'react';
 import {
   Hash, Lock, ChevronDown, ChevronRight, Plus, MessageSquare,
   Search, Bell, MoreVertical, PenSquare, Bookmark,
-  MoreHorizontal, ArrowDownUp, Headphones, Circle, Users, FileText
+  MoreHorizontal, Headphones, X, Loader2, Users
 } from 'lucide-react';
-import { workspace, channels, directMessages, users, currentUser } from '../data/mock';
+import { useAuth } from '../context/AuthContext';
 import { ScrollArea } from './ui/scroll-area';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './ui/tooltip';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from './ui/dialog';
 
-const Sidebar = ({ activeChannel, activeDM, onSelectChannel, onSelectDM }) => {
+const Sidebar = ({ activeChannel, activeDM, onSelectChannel, onSelectDM, channels, dmConversations, users, workspaceName, onChannelCreated, onStartDM }) => {
+  const { user: currentUser, logout } = useAuth();
   const [channelsOpen, setChannelsOpen] = useState(true);
   const [dmsOpen, setDmsOpen] = useState(true);
-  const [starredOpen, setStarredOpen] = useState(true);
+  const [showCreateChannel, setShowCreateChannel] = useState(false);
+  const [showNewDM, setShowNewDM] = useState(false);
+  const [newChannelName, setNewChannelName] = useState('');
+  const [newChannelDesc, setNewChannelDesc] = useState('');
+  const [newChannelPrivate, setNewChannelPrivate] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [createError, setCreateError] = useState('');
 
-  const starredChannels = channels.filter(c => c.starred);
-  const unstarredChannels = channels.filter(c => !c.starred);
+  const handleCreateChannel = async () => {
+    if (!newChannelName.trim()) return;
+    setCreating(true);
+    setCreateError('');
+    try {
+      await onChannelCreated(newChannelName.trim(), newChannelDesc, newChannelPrivate);
+      setShowCreateChannel(false);
+      setNewChannelName('');
+      setNewChannelDesc('');
+      setNewChannelPrivate(false);
+    } catch (err) {
+      setCreateError(err.response?.data?.detail || 'Failed to create channel');
+    } finally {
+      setCreating(false);
+    }
+  };
 
-  const getUserById = (userId) => users.find(u => u.id === userId);
+  const otherUsers = users.filter(u => u.id !== currentUser?.id);
 
   return (
     <div className="sidebar-container flex flex-col h-full bg-[#3F0E40] text-white select-none">
       {/* Workspace Header */}
       <div className="flex items-center justify-between px-4 h-[49px] border-b border-[#522653] shrink-0 hover:bg-[#350D36] cursor-pointer">
         <div className="flex items-center gap-2 min-w-0">
-          <span className="font-[900] text-[18px] text-white truncate">{workspace.name}</span>
+          <span className="font-[900] text-[18px] text-white truncate">{workspaceName || 'Slack'}</span>
           <ChevronDown size={16} className="text-white/70 shrink-0" />
         </div>
         <div className="flex items-center gap-1">
           <TooltipProvider>
             <Tooltip>
               <TooltipTrigger asChild>
-                <button className="w-9 h-9 rounded-lg flex items-center justify-center hover:bg-[#522653] transition-colors">
+                <button
+                  onClick={() => setShowNewDM(true)}
+                  className="w-9 h-9 rounded-lg flex items-center justify-center hover:bg-[#522653] transition-colors"
+                >
                   <PenSquare size={16} className="text-white/90" />
                 </button>
               </TooltipTrigger>
@@ -43,36 +74,20 @@ const Sidebar = ({ activeChannel, activeDM, onSelectChannel, onSelectDM }) => {
       {/* Navigation Items */}
       <ScrollArea className="flex-1">
         <div className="py-2">
-          {/* Quick Nav */}
           <NavItem icon={<MessageSquare size={16} />} label="Threads" />
-          <NavItem icon={<Bell size={16} />} label="Activity" badge={3} />
+          <NavItem icon={<Bell size={16} />} label="Activity" />
           <NavItem icon={<Bookmark size={16} />} label="Saved items" />
           <NavItem icon={<Users size={16} />} label="People & user groups" />
           <NavItem icon={<MoreHorizontal size={16} />} label="More" />
-
-          {/* Starred Section */}
-          <SectionHeader
-            label="Starred"
-            isOpen={starredOpen}
-            onToggle={() => setStarredOpen(!starredOpen)}
-          />
-          {starredOpen && starredChannels.map(ch => (
-            <ChannelItem
-              key={ch.id}
-              channel={ch}
-              isActive={activeChannel === ch.id}
-              onClick={() => onSelectChannel(ch.id)}
-            />
-          ))}
 
           {/* Channels Section */}
           <SectionHeader
             label="Channels"
             isOpen={channelsOpen}
             onToggle={() => setChannelsOpen(!channelsOpen)}
-            onAdd={() => {}}
+            onAdd={() => setShowCreateChannel(true)}
           />
-          {channelsOpen && unstarredChannels.map(ch => (
+          {channelsOpen && channels.map(ch => (
             <ChannelItem
               key={ch.id}
               channel={ch}
@@ -81,7 +96,10 @@ const Sidebar = ({ activeChannel, activeDM, onSelectChannel, onSelectDM }) => {
             />
           ))}
           {channelsOpen && (
-            <button className="flex items-center gap-2 w-full px-4 py-[5px] text-[15px] text-white/70 hover:bg-[#350D36] transition-colors">
+            <button
+              onClick={() => setShowCreateChannel(true)}
+              className="flex items-center gap-2 w-full px-4 py-[5px] text-[15px] text-white/70 hover:bg-[#350D36] transition-colors"
+            >
               <Plus size={16} className="opacity-70" />
               <span>Add channels</span>
             </button>
@@ -92,16 +110,15 @@ const Sidebar = ({ activeChannel, activeDM, onSelectChannel, onSelectDM }) => {
             label="Direct messages"
             isOpen={dmsOpen}
             onToggle={() => setDmsOpen(!dmsOpen)}
-            onAdd={() => {}}
+            onAdd={() => setShowNewDM(true)}
           />
-          {dmsOpen && directMessages.map(dm => {
-            const user = getUserById(dm.userId);
-            if (!user) return null;
+          {dmsOpen && dmConversations.map(dm => {
+            if (!dm.user) return null;
             return (
               <DMItem
                 key={dm.id}
                 dm={dm}
-                user={user}
+                user={dm.user}
                 isActive={activeDM === dm.id}
                 onClick={() => onSelectDM(dm.id)}
               />
@@ -111,22 +128,135 @@ const Sidebar = ({ activeChannel, activeDM, onSelectChannel, onSelectDM }) => {
       </ScrollArea>
 
       {/* User Footer */}
-      <div className="shrink-0 border-t border-[#522653] px-3 py-2">
-        <div className="flex items-center gap-2 px-1 py-1.5 rounded hover:bg-[#350D36] cursor-pointer transition-colors">
-          <div className="relative">
-            <img
-              src={currentUser.avatar}
-              alt={currentUser.name}
-              className="w-[26px] h-[26px] rounded-md object-cover"
-            />
-            <div className="absolute -bottom-0.5 -right-0.5 w-[10px] h-[10px] bg-[#2BAC76] border-2 border-[#3F0E40] rounded-full" />
+      {currentUser && (
+        <div className="shrink-0 border-t border-[#522653] px-3 py-2">
+          <div className="flex items-center gap-2 px-1 py-1.5 rounded hover:bg-[#350D36] cursor-pointer transition-colors group"
+            onClick={logout}
+            title="Click to sign out"
+          >
+            <div className="relative">
+              <img
+                src={currentUser.avatar}
+                alt={currentUser.name}
+                className="w-[26px] h-[26px] rounded-md object-cover"
+              />
+              <div className="absolute -bottom-0.5 -right-0.5 w-[10px] h-[10px] bg-[#2BAC76] border-2 border-[#3F0E40] rounded-full" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <span className="text-[13px] font-bold text-white truncate block">{currentUser.name}</span>
+            </div>
+            <Headphones size={16} className="text-white/60 shrink-0" />
           </div>
-          <div className="min-w-0 flex-1">
-            <span className="text-[13px] font-bold text-white truncate block">{currentUser.name}</span>
-          </div>
-          <Headphones size={16} className="text-white/60 shrink-0" />
         </div>
-      </div>
+      )}
+
+      {/* Create Channel Dialog */}
+      <Dialog open={showCreateChannel} onOpenChange={setShowCreateChannel}>
+        <DialogContent className="sm:max-w-[480px]">
+          <DialogHeader>
+            <DialogTitle className="text-[22px] font-bold">Create a channel</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <p className="text-[14px] text-gray-500">
+              Channels are where your team communicates. They're best when organized around a topic — #marketing, for example.
+            </p>
+            {createError && (
+              <div className="bg-red-50 border border-red-200 text-red-700 rounded-lg px-3 py-2 text-[13px]">
+                {createError}
+              </div>
+            )}
+            <div>
+              <label className="block text-[13px] font-bold text-gray-700 mb-1.5">Name</label>
+              <div className="relative">
+                <Hash size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+                <input
+                  type="text"
+                  value={newChannelName}
+                  onChange={(e) => setNewChannelName(e.target.value.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, ''))}
+                  placeholder="e.g. plan-budget"
+                  className="w-full h-[40px] pl-9 pr-3 border border-gray-300 rounded-md text-[15px] outline-none focus:border-[#611f69] focus:ring-1 focus:ring-[#611f69]"
+                  maxLength={80}
+                />
+              </div>
+            </div>
+            <div>
+              <label className="block text-[13px] font-bold text-gray-700 mb-1.5">Description <span className="font-normal text-gray-400">(optional)</span></label>
+              <input
+                type="text"
+                value={newChannelDesc}
+                onChange={(e) => setNewChannelDesc(e.target.value)}
+                placeholder="What's this channel about?"
+                className="w-full h-[40px] px-3 border border-gray-300 rounded-md text-[15px] outline-none focus:border-[#611f69] focus:ring-1 focus:ring-[#611f69]"
+              />
+            </div>
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-[15px] font-bold text-gray-900">Make private</p>
+                <p className="text-[13px] text-gray-500">Only specific people can view this channel</p>
+              </div>
+              <button
+                onClick={() => setNewChannelPrivate(!newChannelPrivate)}
+                className={`w-10 h-6 rounded-full transition-colors ${newChannelPrivate ? 'bg-[#007A5A]' : 'bg-gray-300'}`}
+              >
+                <div className={`w-5 h-5 bg-white rounded-full shadow transition-transform ${newChannelPrivate ? 'translate-x-[18px]' : 'translate-x-[2px]'}`} />
+              </button>
+            </div>
+          </div>
+          <DialogFooter>
+            <button
+              onClick={() => setShowCreateChannel(false)}
+              className="px-4 h-9 text-[14px] font-bold text-gray-700 hover:bg-gray-100 rounded-md transition-colors"
+            >
+              Cancel
+            </button>
+            <button
+              onClick={handleCreateChannel}
+              disabled={!newChannelName.trim() || creating}
+              className="px-4 h-9 text-[14px] font-bold text-white bg-[#007A5A] hover:bg-[#006B4F] rounded-md transition-colors disabled:opacity-50 flex items-center gap-2"
+            >
+              {creating && <Loader2 size={14} className="animate-spin" />}
+              Create
+            </button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* New DM Dialog */}
+      <Dialog open={showNewDM} onOpenChange={setShowNewDM}>
+        <DialogContent className="sm:max-w-[480px]">
+          <DialogHeader>
+            <DialogTitle className="text-[22px] font-bold">Direct message</DialogTitle>
+          </DialogHeader>
+          <div className="py-2">
+            <p className="text-[14px] text-gray-500 mb-4">Select a person to start a conversation.</p>
+            {otherUsers.length === 0 ? (
+              <p className="text-center text-gray-400 py-8 text-[14px]">No other users registered yet. Invite someone to join!</p>
+            ) : (
+              <div className="space-y-1 max-h-[300px] overflow-y-auto">
+                {otherUsers.map(u => (
+                  <button
+                    key={u.id}
+                    onClick={() => {
+                      onStartDM(u.id);
+                      setShowNewDM(false);
+                    }}
+                    className="flex items-center gap-3 w-full px-3 py-2.5 rounded-lg hover:bg-gray-100 transition-colors"
+                  >
+                    <div className="relative">
+                      <img src={u.avatar} alt={u.name} className="w-9 h-9 rounded-lg object-cover" />
+                      <div className={`absolute -bottom-0.5 -right-0.5 w-[10px] h-[10px] rounded-full border-2 border-white ${u.online ? 'bg-[#2BAC76]' : 'bg-gray-300'}`} />
+                    </div>
+                    <div className="text-left">
+                      <p className="font-bold text-[15px] text-gray-900">{u.name}</p>
+                      {u.title && <p className="text-[13px] text-gray-500">{u.title}</p>}
+                    </div>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };
@@ -172,14 +302,9 @@ const ChannelItem = ({ channel, isActive, onClick }) => (
     }`}
   >
     {channel.isPrivate ? <Lock size={14} className="shrink-0 opacity-70" /> : <Hash size={14} className="shrink-0 opacity-70" />}
-    <span className={`truncate flex-1 text-left ${channel.unread > 0 ? 'font-bold text-white' : ''}`}>
+    <span className="truncate flex-1 text-left">
       {channel.name}
     </span>
-    {channel.unread > 0 && (
-      <span className="bg-[#CD2553] text-white text-[12px] font-bold px-[6px] py-[1px] rounded-full min-w-[18px] text-center shrink-0">
-        {channel.unread}
-      </span>
-    )}
   </button>
 );
 
@@ -201,18 +326,11 @@ const DMItem = ({ dm, user, isActive, onClick }) => (
       <div className={`absolute -bottom-0.5 -right-0.5 w-[9px] h-[9px] rounded-full border-[1.5px] ${
         isActive ? 'border-[#1164A3]' : 'border-[#3F0E40]'
       } ${user.online ? 'bg-[#2BAC76]' : 'bg-transparent border-white/40'}`}
-        style={!user.online ? { borderWidth: '1.5px' } : {}}
       />
     </div>
-    <span className={`truncate flex-1 text-left ${dm.unread > 0 ? 'font-bold text-white' : ''}`}>
+    <span className="truncate flex-1 text-left">
       {user.name}
-      {user.isBot && <span className="ml-1 text-[10px] bg-white/20 px-1 rounded">APP</span>}
     </span>
-    {dm.unread > 0 && (
-      <span className="bg-[#CD2553] text-white text-[12px] font-bold px-[6px] py-[1px] rounded-full min-w-[18px] text-center shrink-0">
-        {dm.unread}
-      </span>
-    )}
   </button>
 );
 
