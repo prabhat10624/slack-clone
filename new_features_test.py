@@ -171,7 +171,7 @@ class NewFeaturesAPITester:
             # Check if logged-out user is no longer online
             result = self.make_request('GET', '/users/online', auth=True, token=self.observer_token)
             if result['success']:
-                logged_out_user_online = any(u.get('email') == 'online@test.com' for u in result['data'])
+                logged_out_user_online = any(u.get('email', '').startswith('online') and '@test.com' in u.get('email', '') for u in result['data'])
                 if not logged_out_user_online:
                     self.log_result("Offline User Detection", True, "✓ Logged-out user correctly shows as offline")
                 else:
