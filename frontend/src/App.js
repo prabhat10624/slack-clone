@@ -253,11 +253,20 @@ const SlackApp = () => {
     setActiveChannel(channelId);
     setActiveDM(null);
     api.post(`/channels/${channelId}/join`).catch(() => {});
+    // Mark channel as read
+    api.post(`/channels/${channelId}/read`).then(() => {
+      // Update local unread count immediately
+      setChannels(prev => prev.map(ch => ch.id === channelId ? { ...ch, unread: 0 } : ch));
+    }).catch(() => {});
   }, []);
 
   const handleSelectDM = useCallback((dmId) => {
     setActiveDM(dmId);
     setActiveChannel(null);
+    // Mark DM as read
+    api.post(`/dm/${dmId}/read`).then(() => {
+      setDmConversations(prev => prev.map(dm => dm.id === dmId ? { ...dm, unread: 0 } : dm));
+    }).catch(() => {});
   }, []);
 
   const handleChannelCreated = useCallback(async (name, description, isPrivate) => {
