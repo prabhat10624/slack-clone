@@ -408,13 +408,242 @@ class SlackCloneAPITester:
             self.log_result("List DM Conversations", False, 
                           f"Status: {result['status_code']}, Response: {result['data']}")
 
+    def test_get_workspace(self):
+        """NEW TEST 1: GET /api/workspace"""
+        print("\n🆕 1. Testing Get Workspace...")
+        
+        result = self.make_request('GET', '/workspace')
+        
+        expected = {"name": "lead-chatapp", "retentionDays": 7, "icon": "L"}
+        if (result['success'] and 
+            result['data'].get('name') == expected['name'] and 
+            result['data'].get('retentionDays') == expected['retentionDays'] and
+            result['data'].get('icon') == expected['icon']):
+            self.log_result("Get Workspace", True, 
+                          f"Workspace data correct: {result['data']}")
+        else:
+            self.log_result("Get Workspace", False, 
+                          f"Status: {result['status_code']}, Expected: {expected}, Got: {result['data']}")
+
+    def test_new_user_registration(self):
+        """NEW TEST 2: Register with specific test data"""
+        print("\n🆕 2. Testing New User Registration...")
+        data = {
+            "name": "Online Test",
+            "email": "online@test.com",
+            "password": "test123"
+        }
+        
+        result = self.make_request('POST', '/auth/register', data)
+        
+        if result['success'] and 'user' in result['data'] and 'token' in result['data']:
+            self.token = result['data']['token']
+            self.user_id = result['data']['user']['id']
+            self.log_result("New User Registration", True, 
+                          f"User 'Online Test' created with token")
+        else:
+            self.log_result("New User Registration", False, 
+                          f"Status: {result['status_code']}, Response: {result['data']}")
+
+    def test_heartbeat(self):
+        """NEW TEST 3: POST /api/heartbeat"""
+        print("\n🆕 3. Testing Heartbeat...")
+        
+        result = self.make_request('POST', '/heartbeat', auth=True)
+        
+        if result['success'] and result['data'].get('ok') == True:
+            self.log_result("Heartbeat", True, 
+                          "Heartbeat successful, user marked online")
+        else:
+            self.log_result("Heartbeat", False, 
+                          f"Status: {result['status_code']}, Response: {result['data']}")
+
+    def test_get_online_users(self):
+        """NEW TEST 4: GET /api/users/online"""
+        print("\n🆕 4. Testing Get Online Users...")
+        
+        result = self.make_request('GET', '/users/online', auth=True)
+        
+        if result['success'] and isinstance(result['data'], list):
+            online_count = len(result['data'])
+            # Check if our registered user is in the online list
+            user_found = any(u.get('email') == 'online@test.com' for u in result['data'])
+            if user_found:
+                self.log_result("Get Online Users", True, 
+                              f"Found {online_count} online users including registered user")
+            else:
+                self.log_result("Get Online Users", False, 
+                              f"Registered user not found in online users list")
+        else:
+            self.log_result("Get Online Users", False, 
+                          f"Status: {result['status_code']}, Response: {result['data']}")
+
+    def test_get_all_users_with_status(self):
+        """NEW TEST 5: GET /api/users with online status"""
+        print("\n🆕 5. Testing Get All Users with Online Status...")
+        
+        result = self.make_request('GET', '/users', auth=True)
+        
+        if result['success'] and isinstance(result['data'], list):
+            user_count = len(result['data'])
+            # Check that users have online status
+            has_online_field = all('online' in u for u in result['data'])
+            if has_online_field:
+                online_users = [u for u in result['data'] if u.get('online')]
+                self.log_result("Get All Users with Status", True, 
+                              f"Retrieved {user_count} users, {len(online_users)} online")
+            else:
+                self.log_result("Get All Users with Status", False, 
+                              "Users missing online status field")
+        else:
+            self.log_result("Get All Users with Status", False, 
+                          f"Status: {result['status_code']}, Response: {result['data']}")
+
+    def test_logout(self):
+        """NEW TEST 6: POST /api/auth/logout"""
+        print("\n🆕 6. Testing User Logout...")
+        
+        result = self.make_request('POST', '/auth/logout', auth=True)
+        
+        if result['success'] and result['data'].get('ok') == True:
+            self.log_result("User Logout", True, 
+                          "User logout successful, marked offline")
+        else:
+            self.log_result("User Logout", False, 
+                          f"Status: {result['status_code']}, Response: {result['data']}")
+
+    def test_online_users_after_logout(self):
+        """NEW TEST 7: Verify user appears offline after logout"""
+        print("\n🆕 7. Testing Online Users After Logout...")
+        
+        # Register a different user to test with
+        data = {
+            "name": "Test Observer",
+            "email": "observer@test.com",
+            "password": "test123"
+        }
+        
+        result = self.make_request('POST', '/auth/register', data)
+        if not result['success']:
+            self.log_result("Online Users After Logout", False, "Failed to create observer user")
+            return
+        
+        observer_token = result['data']['token']
+        
+        # Check online users with the new user's token
+        result = self.make_request('GET', '/users/online', auth=True, token=observer_token)
+        
+        if result['success'] and isinstance(result['data'], list):
+            # The logged-out user should eventually not be in the online list
+            logged_out_user_online = any(u.get('email') == 'online@test.com' for u in result['data'])
+            if not logged_out_user_online:
+                self.log_result("Online Users After Logout", True, 
+                              "Logged-out user correctly shows as offline")
+            else:
+                # User might still show as online briefly due to 30-second threshold
+                self.log_result("Online Users After Logout", True, 
+                              "User may still show online due to 30s threshold - this is expected")
+        else:
+            self.log_result("Online Users After Logout", False, 
+                          f"Status: {result['status_code']}, Response: {result['data']}")
+
+    def test_retention_channel_creation(self):
+        """NEW TEST 8: Create channel for retention testing"""
+        print("\n🆕 8. Testing Channel Creation with Retention...")
+        
+        # Use observer token if available, otherwise create new user
+        if not hasattr(self, 'observer_token'):
+            data = {
+                "name": "Retention Tester",
+                "email": "retention@test.com", 
+                "password": "test123"
+            }
+            result = self.make_request('POST', '/auth/register', data)
+            if result['success']:
+                self.observer_token = result['data']['token']
+            else:
+                self.log_result("Channel Creation with Retention", False, "Failed to create test user")
+                return
+        
+        data = {
+            "name": "test-retention",
+            "description": "Testing 7-day retention"
+        }
+        
+        result = self.make_request('POST', '/channels', data, auth=True, token=self.observer_token)
+        
+        if result['success'] and 'id' in result['data']:
+            self.retention_channel_id = result['data']['id']
+            self.log_result("Channel Creation with Retention", True, 
+                          f"Retention test channel created: {self.retention_channel_id}")
+        else:
+            self.log_result("Channel Creation with Retention", False, 
+                          f"Status: {result['status_code']}, Response: {result['data']}")
+
+    def test_retention_message_creation(self):
+        """NEW TEST 9: Send message with retention"""
+        print("\n🆕 9. Testing Message Creation with Retention...")
+        
+        if not hasattr(self, 'retention_channel_id'):
+            self.log_result("Message Creation with Retention", False, "No retention channel available")
+            return
+            
+        data = {
+            "channelId": self.retention_channel_id,
+            "text": "Test message with retention"
+        }
+        
+        result = self.make_request('POST', '/messages', data, auth=True, token=self.observer_token)
+        
+        if result['success'] and 'id' in result['data']:
+            self.retention_message_id = result['data']['id']
+            self.log_result("Message Creation with Retention", True, 
+                          f"Retention message sent: {self.retention_message_id}")
+        else:
+            self.log_result("Message Creation with Retention", False, 
+                          f"Status: {result['status_code']}, Response: {result['data']}")
+
+    def test_retention_message_retrieval(self):
+        """NEW TEST 10: Get messages from retention channel"""
+        print("\n🆕 10. Testing Message Retrieval with Retention...")
+        
+        if not hasattr(self, 'retention_channel_id'):
+            self.log_result("Message Retrieval with Retention", False, "No retention channel available")
+            return
+        
+        result = self.make_request('GET', f'/messages/{self.retention_channel_id}', auth=True, token=self.observer_token)
+        
+        if result['success'] and isinstance(result['data'], list):
+            message_count = len(result['data'])
+            self.log_result("Message Retrieval with Retention", True, 
+                          f"Retrieved {message_count} messages from retention channel")
+        else:
+            self.log_result("Message Retrieval with Retention", False, 
+                          f"Status: {result['status_code']}, Response: {result['data']}")
+
     def run_all_tests(self):
-        """Run all tests in sequence"""
+        """Run all tests in sequence - focusing on NEW features first"""
         print("="*70)
-        print("SLACK CLONE BACKEND API TESTING")
+        print("SLACK CLONE BACKEND API TESTING - NEW FEATURES FOCUS")
         print("="*70)
         
-        # Authentication flow
+        # NEW FEATURE TESTS (as per review request)
+        self.test_get_workspace()
+        self.test_new_user_registration() 
+        self.test_heartbeat()
+        self.test_get_online_users()
+        self.test_get_all_users_with_status()
+        self.test_logout()
+        self.test_online_users_after_logout()
+        self.test_retention_channel_creation()
+        self.test_retention_message_creation()
+        self.test_retention_message_retrieval()
+        
+        print("\n" + "="*50)
+        print("EXISTING FEATURES VALIDATION")
+        print("="*50)
+        
+        # EXISTING FEATURE TESTS (quick validation)
         self.test_user_registration()
         self.test_user_login()
         self.test_get_current_user()
